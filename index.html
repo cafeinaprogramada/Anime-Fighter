@@ -216,7 +216,7 @@ function clearCombatVFX(){
 let aiRoundMemory=[null,null];
 function aiMemoryBias(f,enemy,level){const m=aiRoundMemory[f.id];if(!m||level==='easy')return {retreat:0,air:0,dive:0};const factor=level==='hard'?1:.45;return {retreat:(m.rush>.48?.055:0)*factor,air:(m.ground>.68?.055:0)*factor,dive:(m.ground>.68?.06:0)*factor}}
 function rememberRound(){if(mode!=='cpu'&&mode!=='cpu-cpu')return;for(const f of fighters){const e=fighters[1-f.id];if(!e)continue;const prev=aiRoundMemory[f.id];const seen=e.roundObserved||{frames:0,near:0,ground:0};const n=Math.max(1,seen.frames);const fresh={rush:seen.near/n,ground:seen.ground/n};aiRoundMemory[f.id]=prev?{rush:prev.rush*.4+fresh.rush*.6,ground:prev.ground*.4+fresh.ground*.6}:fresh}}
-function reset(){audioEngine.switchMusic(selectedStage==='refeitorio'?'refeitorio':null);loadStage(selectedStage);padDisconnectNotice.clear();document.body.classList.add('combat-active');app.canvas.style.visibility='visible';clearCombatVFX();transitionMode='opening';transitionAge=0;koGroundFrames=0;cameraX=W/2;cameraY=H/2;cameraZoom=1.08;cameraTilt=0;feedback=[[],[]];firstStrike=false;fighterLayer.removeChildren().forEach(x=>x.destroy());afterimageLayer.removeChildren().forEach(x=>x.destroy());projLayer.removeChildren().forEach(x=>x.destroy());fighters=[make(0,315),make(1,885)];l1.text=fighters[0].kind.toUpperCase();l2.text=fighters[1].kind.toUpperCase();projectiles=[];particles=[];time=mode==='training'?-1:gamePrefs.roundTime;wait=mode==='training'?0:215;phase='fight';announced=mode==='training'?'':('ROUND '+round);callout='';calloutTime=0;after=0;paused=false;held.clear();edge.clear();dashTap.clear()}
+function reset(){audioEngine.switchMusic('refeitorio');loadStage(selectedStage);padDisconnectNotice.clear();document.body.classList.add('combat-active');app.canvas.style.visibility='visible';clearCombatVFX();transitionMode='opening';transitionAge=0;koGroundFrames=0;cameraX=W/2;cameraY=H/2;cameraZoom=1.08;cameraTilt=0;feedback=[[],[]];firstStrike=false;fighterLayer.removeChildren().forEach(x=>x.destroy());afterimageLayer.removeChildren().forEach(x=>x.destroy());projLayer.removeChildren().forEach(x=>x.destroy());fighters=[make(0,315),make(1,885)];l1.text=fighters[0].kind.toUpperCase();l2.text=fighters[1].kind.toUpperCase();projectiles=[];particles=[];time=mode==='training'?-1:gamePrefs.roundTime;wait=mode==='training'?0:215;phase='fight';announced=mode==='training'?'':('ROUND '+round);callout='';calloutTime=0;after=0;paused=false;held.clear();edge.clear();dashTap.clear()}
 function start(){round=1;wins=[0,0];tick=0;aiRoundMemory=[null,null];reset()}
 function setState(f,s){if(f.state!==s){f.state=s;f.t=0}}
 function notify(id,message,tone='gold'){const dict=menuTranslations[gamePrefs.lang]||{};message=dict[message]||message;const stack=feedback[id];if(!stack)return;stack.unshift({message,tone,age:0,life:72});if(stack.length>3)stack.length=3}
@@ -1154,12 +1154,62 @@ function activateMenu(action){if(!action||action==='noop')return;
  if(action.startsWith('stage:')){const stage=action.split(':')[1];if(!STAGE_ASSETS[stage])return;selectedStage=stage;gamePrefs.stage=stage;loadStage(stage);renderMenu();return}
  if(action.startsWith('bind:')){const [,i,key]=action.split(':');remapTarget=[Number(i),key];const el=choices()[menuFocus];if(el)el.textContent='PRESS KEY…';return}
 }
-function startBattleIntro(){if(menuBusy)return;audioEngine.switchMusic(null);menuBusy=true;menuWipe.classList.add('closed');setTimeout(()=>{
- menuWipe.classList.remove('closed');menuContent.style.display='none';battleIntro.classList.add('active');
- document.getElementById('emberField').innerHTML=Array.from({length:18},(_,i)=>'<i class="ember" style="--x:'+(4+i*5.4)+'%;--size:'+(3+i%4*2)+'px;--duration:'+(2.2+i%5*.7)+'s;--delay:-'+(i*.27)+'s;--drift:'+(i%2?35:-35)+'px"></i>').join('');
- document.getElementById('versusNames').innerHTML=(document.getElementById('char1').value+' <span>VS</span> '+document.getElementById('char2').value).toUpperCase();
- setTimeout(()=>{menuWipe.classList.add('closed');setTimeout(()=>{battleIntro.classList.remove('active');menuContent.style.display='';start();hideGamePanel();menuWipe.classList.remove('closed');menuBusy=false},250)},3600)
- },250)}
+// Character intro cinematics: load only the selected fighters' numbered frames.
+const INTRO_FIGHTERS=new Set(['wesley','chip','jefrey']);
+const INTRO_FPS=12,INTRO_COUNT=101,INTRO_HOLD=3000,INTRO_FADE=450;
+const introDelay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function loadIntroFrames(id){
+ const frames=new Array(INTRO_COUNT);let next=0;
+ async function worker(){while(next<INTRO_COUNT){const i=next++;const img=new Image();const ok=await new Promise(resolve=>{
+ let done=false;const finish=value=>{if(done)return;done=true;clearTimeout(timeout);img.onload=null;img.onerror=null;resolve(value)};
+ const timeout=setTimeout(()=>finish(false),12000);img.onload=()=>finish(true);img.onerror=()=>finish(false);
+ img.src='assets/characters/intro/'+id+'/quadro'+String(i).padStart(4,'0')+'.png';
+ });if(ok)frames[i]=img}}
+ await Promise.all(Array.from({length:8},worker));
+ return frames.every(Boolean)&&frames.filter(Boolean).length===INTRO_COUNT?frames:null;
+}
+async function playCharacterIntro(canvas,frames){
+ const ctx=canvas.getContext('2d',{alpha:false});
+ const draw=i=>{const img=frames[i];ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);const scale=Math.min(canvas.width/img.naturalWidth,canvas.height/img.naturalHeight),w=img.naturalWidth*scale,h=img.naturalHeight*scale;ctx.drawImage(img,(canvas.width-w)/2,(canvas.height-h)/2,w,h)};
+ draw(0);canvas.style.opacity='1';
+ await new Promise(resolve=>{let previous=null,elapsed=0,last=-1;function step(now){if(previous!==null)elapsed+=Math.min(100,now-previous);previous=now;const i=Math.min(INTRO_COUNT-1,Math.floor(elapsed*INTRO_FPS/1000));if(i!==last){draw(i);last=i}if(elapsed>=INTRO_COUNT*1000/INTRO_FPS){draw(INTRO_COUNT-1);resolve()}else requestAnimationFrame(step)}requestAnimationFrame(step)});
+ await introDelay(INTRO_HOLD);canvas.style.opacity='0';await introDelay(INTRO_FADE+40);
+}
+async function startBattleIntro(){
+ if(menuBusy)return;menuBusy=true;
+ const ids=[document.getElementById('char1').value,document.getElementById('char2').value];
+ const supported=mode==='training'?[]:ids.filter(id=>INTRO_FIGHTERS.has(id));
+ const loads=new Map([...new Set(supported)].map(id=>[id,loadIntroFrames(id)]));
+ menuWipe.classList.add('closed');await introDelay(250);
+ menuContent.style.display='none';battleIntro.classList.add('active');
+ const original=battleIntro.innerHTML;
+ let canvas=null;
+ try{
+  if(supported.length){
+   battleIntro.innerHTML='<div style="position:absolute;inset:0;background:#000;display:grid;place-items:center;color:#fff;font-weight:800;letter-spacing:2px">CARREGANDO ABERTURA…</div>';
+   menuWipe.classList.remove('closed');
+   const ready=new Map(await Promise.all([...loads].map(async ([id,p])=>[id,await p])));
+   if(supported.some(id=>ready.get(id))){
+    battleIntro.innerHTML='';battleIntro.style.background='#000';
+    canvas=document.createElement('canvas');canvas.width=1200;canvas.height=594;
+    canvas.style.cssText='position:absolute;inset:0;margin:auto;width:min(100%,calc(100dvh * 1200 / 594));height:auto;max-height:100%;aspect-ratio:1200/594;border:0;box-shadow:none;opacity:0;transition:opacity 450ms linear;';
+    battleIntro.appendChild(canvas);audioEngine.switchMusic('refeitorio');
+    for(const id of supported){const frames=ready.get(id);if(frames)await playCharacterIntro(canvas,frames)}
+   }
+  }
+  if(!canvas&&mode!=='training'){
+   battleIntro.innerHTML=original;
+   document.getElementById('emberField').innerHTML=Array.from({length:18},(_,i)=>'<i class="ember" style="--x:'+(4+i*5.4)+'%;--size:'+(3+i%4*2)+'px;--duration:'+(2.2+i%5*.7)+'s;--delay:-'+(i*.27)+'s;--drift:'+(i%2?35:-35)+'px"></i>').join('');
+   document.getElementById('versusNames').innerHTML=(ids[0]+' <span>VS</span> '+ids[1]).toUpperCase();
+   menuWipe.classList.remove('closed');audioEngine.switchMusic('refeitorio');await introDelay(3600);
+  }
+ }catch(error){console.warn('Falha na abertura cinematográfica; iniciando combate.',error)}
+ finally{
+  menuWipe.classList.add('closed');await introDelay(250);
+  battleIntro.classList.remove('active');battleIntro.innerHTML=original;battleIntro.style.background='';
+  menuContent.style.display='';start();hideGamePanel();menuWipe.classList.remove('closed');menuBusy=false;
+ }
+}
 window.addEventListener('keydown',e=>{
  if(remapTarget){e.preventDefault();e.stopImmediatePropagation();if(e.code!=='Escape'){control[remapTarget[0]][remapTarget[1]]=e.code;setMenuOption('quality',gamePrefs.quality)}remapTarget=null;renderMenu();return}
  if(e.code==='Enter'&&!menuVisible&&phase==='fight'){e.preventDefault();showGamePanel('pause');held.clear();return}
