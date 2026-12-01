@@ -725,7 +725,7 @@ if(!firstStrike){firstStrike=true;notify(a.id,'FIRST STRIKE','gold')}
 if(!blocked&&a.comboTime>0&&a.combo>=1)void 0;
 b.hp=mode==='training'?100:Math.max(0,b.hp-dmg);b.stun=(blocked?m.block:m.stun)+(b.kind==='jefrey'?30:0);b.vx=a.face*(blocked?2:m.push)*(b.kind==='jefrey'?1.45:1);if(a.kind==='vertonal'&&!projectile&&!blocked){const dir=Math.sign(b.x-a.x)||a.face;b.vx=dir*Math.max(12,m.push*2.1);b.vy=-5.4;b.ground=false;b.airDash=0;b.dash=0;b.flightMode='ground';b.hover=false;musicParticle(b.x,b.y-105,4);rings.push({x:b.x,y:b.y-110,r:24,age:0,max:19,kind:'music'})}if(b.kind==='jefrey')b.boostCast=0;if(a.kind==='jefrey')jefreyLightning(b.x,b.y-120);b.move=null;b.diving=false;b.flightLock=0;b.airDash=0;b.dash=0;b.flash=8;if(b.kind==='chip'&&!b.ground){b.flightMode='descend';b.hover=false;}
 if(blocked){b.stamina=Math.max(0,b.stamina-staminaCost(b,m.damage*1.65+(m.name==='heavy'?7:0)));b.regenDelay=30;
-if(b.stamina<=0){b.guardBroken=true;b.guard=false;b.stun=72;setState(b,'guardbreak');audioEngine.play('guardBreak');guardShakeUntil=performance.now()+1000;shake=25;announce('GUARD BREAK!',92);notify(a.id,'GUARD CRUSH','break');notify(b.id,'GUARD BROKEN','danger');cinematic(b.x,b.y-120,'break');burst(b.x,b.y-115,0xffffff,60,'dash');burst(b.x,b.y-120,0x76d9ff,45,'spark')}
+if(b.stamina<=0){b.guardBroken=true;b.guard=false;b.stun=72;setState(b,'guardbreak');audioEngine.play('guardBreak');guardShakeUntil=performance.now()+500;shake=12.5;announce('GUARD BREAK!',92);notify(a.id,'GUARD CRUSH','break');notify(b.id,'GUARD BROKEN','danger');cinematic(b.x,b.y-120,'break');burst(b.x,b.y-115,0xffffff,60,'dash');burst(b.x,b.y-120,0x76d9ff,45,'spark')}
 else{setState(b,'guardhit');particleEmitter(b.x+b.face*32,b.y-125,'guard',280);rings.push({x:b.x+b.face*32,y:b.y-125,r:9,age:0,max:17,kind:'guard'});burst(b.x+b.face*32,b.y-130,0x73caff,24,'spark')}}
 else {setState(b,'hurt');b.knockback=true;}
 a.stop=blocked?5:8;b.stop=blocked?5:8;a.meter=Math.min(100,a.meter+8);b.meter=Math.min(100,b.meter+4);a.combo=a.comboTime>0?a.combo+1:1;a.comboTime=70;shake=Math.max(shake,blocked?3:11);if(!blocked){cinematic(b.x,b.y-125,m.name==='heavy'?'heavy':'impact');if(!fxTextures.hit.length)burst(b.x,b.y-125,0xffffff,13,'dash')}else if(!fxTextures.hit.length)sparks(b.x,b.y-125,0x62d5ff,12)
@@ -959,7 +959,7 @@ function render(){if(fighters.length!==2||phase==='select')return;fxClock++;for(
  const targetTilt=gamePrefs.shake&&shake>1?(fighters[0]?.face||1)*Math.min(.026,shake*.0017):0;
  cameraTilt+=(targetTilt-cameraTilt)*.15;
  scene.pivot.set(cameraX,cameraY);
- const guardRemaining=Math.max(0,guardShakeUntil-performance.now()),guardAmp=guardRemaining>0?28*(.35+.65*guardRemaining/1000):0,guardPhase=performance.now()*.15;
+ const guardRemaining=Math.max(0,guardShakeUntil-performance.now()),guardAmp=guardRemaining>0?14*(.35+.65*guardRemaining/500):0,guardPhase=performance.now()*.15;
  scene.position.set(W/2+(gamePrefs.shake?((Math.random()-.5)*shake+Math.sin(guardPhase)*guardAmp):0),H/2+(gamePrefs.shake?((Math.random()-.5)*shake+Math.cos(guardPhase*1.31)*guardAmp*.65):0));
  scene.scale.set(gamePrefs.cameraZoomFX===false?1:cameraZoom+zoomTime*.0014);
  scene.rotation=gamePrefs.cameraZoomFX===false?0:cameraTilt;
