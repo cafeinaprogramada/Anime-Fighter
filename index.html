@@ -111,10 +111,10 @@ const audioEngine=(()=>{
   const emit=data=>{
    if(!data||!unlocked||ctx.state!=='running')return;
    const source=ctx.createBufferSource(),gain=ctx.createGain();
-   source.buffer=data;gain.gain.value=name==='punch'?.7:.75;
+   source.buffer=data;gain.gain.value=name==='guardBreak'?1.5:name==='punch'?.7:.75;
    source.connect(gain);gain.connect(sfxBus);source.start();
    source.onended=()=>{source.disconnect();gain.disconnect()};
-  };if(decoded.has(sounds[name]))emit(decoded.get(sounds[name]));else buffer(sounds[name]).then(emit);
+  };if(decoded.has(sounds[name]))emit(decoded.get(sounds[name]));else buffer(sounds[name]).then(data=>{if(data){emit(data);return}if(name==='guardBreak'){const fallback=new Audio(sounds[name]);fallback.volume=clamp(gamePrefs.sfxVolume/100);fallback.play().catch(e=>console.warn('Guard Break audio playback failed',e))}});
  }
  function unlock(){
   setup();if(!ctx)return;
@@ -631,7 +631,7 @@ function collision(a,b){return b.some(r=>intersect(a,r))}
 function knockbackDust(f){if(!gamePrefs.particles||!f.knockback||!f.ground||f.stun<=0||f.state!=='hurt'||Math.abs(f.vx)<.8||tick%3!==0)return;const dir=Math.sign(f.vx),p=collisionProfile(f);for(let i=0;i<2;i++){const life=24+Math.random()*12;particles.push({x:(p?.cx??f.x)-dir*(4+Math.random()*12),y:FLOOR+100-8-Math.random()*5,vx:-dir*(.5+Math.random()*1.1),vy:-.12-Math.random()*.25,life,maxLife:life,color:0xffffff,kind:'knockbackDust',size:13+Math.random()*10})}}
 function burst(x,y,color,count,kind='spark'){if(!gamePrefs.particles)return;for(let i=0;i<count;i++){let ang=Math.random()*Math.PI*2,sp=(kind==='dash'?1:2)+Math.random()*(kind==='dash'?5:9),life=9+Math.random()*22;particles.push({x,y,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life,maxLife:life,color,kind,size:kind==='flame'?8+Math.random()*14:4+Math.random()*10})}}
 function sparks(x,y,color,count){burst(x,y,color,count)}
-function announce(msg,duration=65){callout=msg;calloutTime=duration;try{if('speechSynthesis'in window&&window.speechSynthesis&&window.speechSynthesis.speaking===false&&['ROUND','FIGHT','K.O.','TIME OVER','GUARD BREAK'].some(k=>msg.includes(k))){const u=new SpeechSynthesisUtterance(msg.replace('K.O.','Knock out'));u.lang='en-US';u.rate=1.15;u.pitch=.7;u.volume=.55;window.speechSynthesis.speak(u)}}catch(e){}}
+function announce(msg,duration=65){callout=msg;calloutTime=duration;try{if('speechSynthesis'in window&&window.speechSynthesis&&window.speechSynthesis.speaking===false&&['ROUND','FIGHT','K.O.','TIME OVER'].some(k=>msg.includes(k))){const u=new SpeechSynthesisUtterance(msg.replace('K.O.','Knock out'));u.lang='en-US';u.rate=1.15;u.pitch=.7;u.volume=.55;window.speechSynthesis.speak(u)}}catch(e){}}
 
 function impact(a,b,m,projectile=false,hitPoint=null){
  const impactX=hitPoint?.x??(projectile?b.x:(a.x+b.x)*.5),impactY=hitPoint?.y??(b.y-(m.name==='kick'?92:m.name==='heavy'?145:127));
