@@ -1156,7 +1156,7 @@ function activateMenu(action){if(!action||action==='noop')return;
 }
 // Character intro cinematics: load only the selected fighters' numbered frames.
 const INTRO_FIGHTERS=new Set(['wesley','chip','jefrey']);
-const INTRO_FPS=12,INTRO_COUNT=101,INTRO_HOLD=3000,INTRO_FADE=450;
+const INTRO_FPS=24,INTRO_COUNT=101,INTRO_HOLD=3000,INTRO_FADE=450;
 const introDelay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function loadIntroFrames(id){
  const frames=new Array(INTRO_COUNT);let next=0;
@@ -1170,7 +1170,7 @@ async function loadIntroFrames(id){
 }
 async function playCharacterIntro(canvas,frames){
  const ctx=canvas.getContext('2d',{alpha:false});
- const draw=i=>{const img=frames[i];ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);const scale=Math.min(canvas.width/img.naturalWidth,canvas.height/img.naturalHeight),w=img.naturalWidth*scale,h=img.naturalHeight*scale;ctx.drawImage(img,(canvas.width-w)/2,(canvas.height-h)/2,w,h)};
+ const draw=i=>{const img=frames[i];ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height)};
  draw(0);canvas.style.opacity='1';
  await new Promise(resolve=>{let previous=null,elapsed=0,last=-1;function step(now){if(previous!==null)elapsed+=Math.min(100,now-previous);previous=now;const i=Math.min(INTRO_COUNT-1,Math.floor(elapsed*INTRO_FPS/1000));if(i!==last){draw(i);last=i}if(elapsed>=INTRO_COUNT*1000/INTRO_FPS){draw(INTRO_COUNT-1);resolve()}else requestAnimationFrame(step)}requestAnimationFrame(step)});
  await introDelay(INTRO_HOLD);canvas.style.opacity='0';await introDelay(INTRO_FADE+40);
@@ -1185,24 +1185,27 @@ async function startBattleIntro(){
  const original=battleIntro.innerHTML;
  let canvas=null;
  try{
+  if(mode!=='training'){
+   battleIntro.innerHTML=original;
+   document.getElementById('emberField').innerHTML=Array.from({length:18},(_,i)=>'<i class="ember" style="--x:'+(4+i*5.4)+'%;--size:'+(3+i%4*2)+'px;--duration:'+(2.2+i%5*.7)+'s;--delay:-'+(i*.27)+'s;--drift:'+(i%2?35:-35)+'px"></i>').join('');
+   document.getElementById('versusNames').innerHTML=(ids[0]+' <span>VS</span> '+ids[1]).toUpperCase();
+   menuWipe.classList.remove('closed');await introDelay(3600);
+  }
+  if(!supported.length&&mode!=='training')audioEngine.switchMusic('refeitorio');
   if(supported.length){
    battleIntro.innerHTML='<div style="position:absolute;inset:0;background:#000;display:grid;place-items:center;color:#fff;font-weight:800;letter-spacing:2px">CARREGANDO ABERTURA…</div>';
    menuWipe.classList.remove('closed');
    const ready=new Map(await Promise.all([...loads].map(async ([id,p])=>[id,await p])));
+   audioEngine.switchMusic('refeitorio');
    if(supported.some(id=>ready.get(id))){
     battleIntro.innerHTML='';battleIntro.style.background='#000';
     canvas=document.createElement('canvas');canvas.width=1200;canvas.height=594;
-    canvas.style.cssText='position:absolute;inset:0;margin:auto;width:min(100%,calc(100dvh * 1200 / 594));height:auto;max-height:100%;aspect-ratio:1200/594;border:0;box-shadow:none;opacity:0;transition:opacity 450ms linear;';
+    canvas.style.cssText='position:absolute;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;aspect-ratio:auto;border:0;box-shadow:none;opacity:0;transition:opacity 450ms linear;';
     battleIntro.appendChild(canvas);audioEngine.switchMusic('refeitorio');
     for(const id of supported){const frames=ready.get(id);if(frames)await playCharacterIntro(canvas,frames)}
    }
   }
-  if(!canvas&&mode!=='training'){
-   battleIntro.innerHTML=original;
-   document.getElementById('emberField').innerHTML=Array.from({length:18},(_,i)=>'<i class="ember" style="--x:'+(4+i*5.4)+'%;--size:'+(3+i%4*2)+'px;--duration:'+(2.2+i%5*.7)+'s;--delay:-'+(i*.27)+'s;--drift:'+(i%2?35:-35)+'px"></i>').join('');
-   document.getElementById('versusNames').innerHTML=(ids[0]+' <span>VS</span> '+ids[1]).toUpperCase();
-   menuWipe.classList.remove('closed');audioEngine.switchMusic('refeitorio');await introDelay(3600);
-  }
+
  }catch(error){console.warn('Falha na abertura cinematográfica; iniciando combate.',error)}
  finally{
   menuWipe.classList.add('closed');await introDelay(250);
