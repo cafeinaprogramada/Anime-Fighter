@@ -40,6 +40,7 @@ body.combat-active #stage{display:flex!important;align-items:center!important;ju
 </style></head><body><main><div class="toolbar" hidden><select id="char1"><option value="wesley">WESLEY</option><option value="chip">CHIP</option><option value="jefrey">JEFREY</option><option value="vertonal">VERTONAL</option><option value="salvador">SALVADOR</option></select><select id="char2"><option value="chip">CHIP</option><option value="wesley">WESLEY</option><option value="jefrey">JEFREY</option><option value="vertonal">VERTONAL</option><option value="salvador">SALVADOR</option></select><button id="start">START</button><button id="mode">MODE</button><button id="debug">DEBUG</button><button id="pause">PAUSE</button><select id="difficulty"><option value="normal">NORMAL</option><option value="easy">EASY</option><option value="hard">HARD</option></select></div><div id="stage"></div><div id="status" hidden></div></main><script src="https://cdn.jsdelivr.net/npm/pixi.js@8.10.2/dist/pixi.min.js"></script><script src="https://cdn.jsdelivr.net/npm/@pixi/particle-emitter@5.0.10/dist/particle-emitter.min.js"></script><script>
 (async()=>{
 const W=1200,H=594,FLOOR=493,FPS=60,GRAV=.65,SCALE=2.6;
+const MOVE_SPEED=1.15,JUMP_SPEED=Math.sqrt(1.30);
 const M={punch:{cost:12,row:6,start:18,active:5,recover:13,damage:8,reach:103,high:74,stun:17,block:11,push:4},kick:{cost:17,row:5,start:21,active:6,recover:17,damage:12,reach:136,high:50,stun:19,block:13,push:6},heavy:{cost:27,row:4,start:29,active:6,recover:21,damage:17,reach:125,high:74,stun:23,block:15,push:8},fire:{cost:50,row:7,start:28,active:2,recover:24,damage:13,reach:0,high:80,stun:21,block:14,push:6}};
 const control=[{l:'KeyA',r:'KeyD',u:'KeyW',d:'KeyS',guard:'KeyR',punch:'KeyF',kick:'KeyG',heavy:'KeyH',fire:'KeyJ'},{l:'ArrowLeft',r:'ArrowRight',u:'ArrowUp',d:'ArrowDown',guard:'KeyP',punch:'KeyU',kick:'KeyI',heavy:'KeyO',fire:'KeyL'}];
 let trainingDevice='keyboard0';
@@ -241,7 +242,7 @@ function jefreyArc(f,strong=false){
 function jefreyLightning(x,y){burst(x,y,0xfff27a,38,'dash');burst(x,y,0xffffff,26,'spark');rings.push({x,y,r:13,age:0,max:20,kind:'guard'});flashScreen=Math.max(flashScreen,4)}
 function canAct(f){return !f.shock&&f.stun<=0&&!f.move&&f.state!=='attack'&&f.state!=='hurt'&&f.state!=='guardbreak'&&f.state!=='ko'}
 function attack(f,key){if(!canAct(f)||(!f.ground&&f.kind!=='chip'&&f.kind!=='jefrey'&&!(f.kind==='salvador'&&key==='fire'))||f.stamina<attackCost(f,key))return false;f.stamina-=attackCost(f,key);f.regenDelay=28;f.move={...M[key],name:key};if(f.kind==='wesley'){if(key==='kick'){f.move.start=12;f.move.active=7;}else if(key==='punch'){f.move.start=12;f.move.active=6;}else if(key==='heavy'){f.move.start=19;f.move.active=7;f.move.recover=Math.round(f.move.recover*1.25);}}if(f.kind==='salvador'&&key==='fire')salvadorSpark(f.x+f.face*45,f.y-110,12);if(f.kind==='vertonal'){f.move={...f.move,damage:f.move.damage*1.05,push:f.move.push*1.05,reach:key==='fire'?0:Math.round(f.move.reach*1.22)};if(key==='punch'){f.move={...f.move,start:Math.max(8,Math.round(f.move.start*.6)),recover:Math.max(9,Math.round(f.move.recover*.8))}}if(key==='fire'){f.move={...f.move,start:24,active:3,recover:22,cost:30};notify(f.id,'SONIC TRIAD','fire')}else vertonalMusic(f,7)}if(f.kind==='jefrey'){if(key==='fire'){f.move={name:'fire',row:7,start:144,active:1,recover:1,cost:M.fire.cost,damage:0,reach:0};f.boostCast=1;f.vx=0;f.dash=0;f.airDash=0;jefreyLightning(f.x,f.y-100);notify(f.id,'LIGHTNING FOCUS','gold')}else{f.move={...f.move,start:Math.max(10,Math.round(f.move.start*.72*(f.boost>0?.95:1))),active:Math.max(4,Math.round(f.move.active*(f.boost>0?.95:1))),recover:Math.max(15,Math.round(f.move.recover*.92*(f.boost>0?.95:1))),damage:f.move.damage*.85,stun:f.move.stun,reach:f.move.reach+10};f.boostCast=0}}if(f.kind==='chip'&&key==='fire'){f.move={...M.fire,name:'fire',row:7,start:16,active:67,recover:1};f.vx=0;f.dash=0;f.airDash=0;f.vy=0;f.flightLock=1;}if(f.kind==='chip'&&key==='heavy'&&!f.ground){f.diving=true;f.move={...M.heavy,name:'heavy',row:4,start:8,active:28,recover:7,reach:105};f.vy=5.5;}f.hit=false;f.vx=0;f.guard=false;setState(f,'attack');if(key==='fire')notify(f.id,'SPECIAL MOVE','fire');return true}
-function chipHop(f){if(f.kind!=='chip'||f.move||f.stun>0||f.hp<=0||f.diving)return false;const extra=!f.ground;if(extra&&f.stamina<staminaCost(f,5))return false;if(extra){f.stamina-=staminaCost(f,5);f.regenDelay=Math.max(f.regenDelay,24);burst(f.x,f.y-17,0xffffff,16,'spark');burst(f.x,f.y-12,0xffed73,20,'dash');particleEmitter(f.x,f.y-20,'chip',170)}f.vy=-10.9;f.ground=false;f.airDashUsed=false;f.flightMode='jump';f.hover=false;setState(f,'jump');return true}
+function chipHop(f){if(f.kind!=='chip'||f.move||f.stun>0||f.hp<=0||f.diving)return false;const extra=!f.ground;if(extra&&f.stamina<staminaCost(f,5))return false;if(extra){f.stamina-=staminaCost(f,5);f.regenDelay=Math.max(f.regenDelay,24);burst(f.x,f.y-17,0xffffff,16,'spark');burst(f.x,f.y-12,0xffed73,20,'dash');particleEmitter(f.x,f.y-20,'chip',170)}f.vy=-10.9*JUMP_SPEED;f.ground=false;f.airDashUsed=false;f.flightMode='jump';f.hover=false;setState(f,'jump');return true}
 
 // Gamepad API: standard mapping (PlayStation labels), D-pad + left analog stick.
 // Each controller has independent edges, double-tap timing and a virtual key namespace.
@@ -269,6 +270,7 @@ function pollGamepads(){
   if(button(8))active.add('select'); // Share
   for(const key of active){const code=padCode(i,key);held.add(code);if(!prev.pressed.has(key)){edge.add(code);if(key==='l'||key==='r'){const last=prev.last.get(key)??-999;if(tick-last<=17)dashTap.add(code);prev.last.set(key,tick)}}}
   for(const key of prev.pressed)if(!active.has(key))held.delete(padCode(i,key));
+  if(skipCurrentIntro&&active.has('start')&&!prev.pressed.has('start'))skipCurrentIntro();
   if(menuVisible&&!menuBusy){
    if(active.has('d')||active.has('r')||active.has('u')||active.has('l')){
     if(performance.now()>prev.menuNext){const horizontal=active.has('r')||active.has('l'),dir=active.has('d')||active.has('r')?1:-1;if(menuSelectOpen)moveMenuSelect(dir);else if(inSettings()&&horizontal&&settingsDepth==='items')settingsAdjust(dir);else if(inSettings())settingsMove(dir);else focusMenu(menuFocus+dir);prev.menuNext=performance.now()+185}
@@ -301,7 +303,7 @@ if(!canAct(f))return;
 f.crouch=false;
 let dir=(held.has(c.r)?1:0)-(held.has(c.l)?1:0);
 f.guard=held.has(c.guard)&&f.ground&&!f.guardBroken;
-f.vx=f.guard?0:dir*4.968*(f.kind==='jefrey'?1.21:f.kind==='vertonal'?.9:f.kind==='chip'&&!f.ground?1.6:1);
+f.vx=f.guard?0:dir*4.968*MOVE_SPEED*(f.kind==='jefrey'?1.21:f.kind==='vertonal'?.9:f.kind==='chip'&&!f.ground?1.6:1);
 const tapDir=dashTap.has(c.r)?1:dashTap.has(c.l)?-1:0;
 if(tapDir&&!f.guard&&!f.move){
  if(!f.ground&&!f.airDashUsed){
@@ -315,11 +317,11 @@ if(tapDir&&!f.guard&&!f.move){
   burst(f.x,f.y-55,0x83eaff,24,'dash');particleEmitter(f.x,f.y-50,'dash',200)
  }
 }
-if(edge.has(c.u)&&!f.guard){if(f.kind==='chip')chipHop(f);else if(f.ground){f.vy=-15.5;f.ground=false;f.airDashUsed=false;f.airDash=0;if(f.kind==='jefrey')jefreySmoke(f);setState(f,'jump')}}
+if(edge.has(c.u)&&!f.guard){if(f.kind==='chip')chipHop(f);else if(f.ground){f.vy=-15.5*JUMP_SPEED;f.ground=false;f.airDashUsed=false;f.airDash=0;if(f.kind==='jefrey')jefreySmoke(f);setState(f,'jump')}}
 for(let k of ['punch','kick','heavy','fire'])if(edge.has(c[k])&&!f.guard){attack(f,k);break}
 if(f.move)return;
-if(f.airDash>0){f.vx=f.airDashDir*12.4*(f.kind==='jefrey'?1.21:f.kind==='chip'&&!f.ground?1.6:1);return}
-if(f.dash>0&&!f.guard){f.vx=f.dashDir*10.2*(f.kind==='jefrey'?1.21:1);setState(f,f.dashDir===f.face?'walk':'back')}
+if(f.airDash>0){f.vx=f.airDashDir*12.4*MOVE_SPEED*(f.kind==='jefrey'?1.21:f.kind==='chip'&&!f.ground?1.6:1);return}
+if(f.dash>0&&!f.guard){f.vx=f.dashDir*10.2*MOVE_SPEED*(f.kind==='jefrey'?1.21:1);setState(f,f.dashDir===f.face?'walk':'back')}
 if(f.guard)setState(f,'guard');else if(f.ground)setState(f,dir?(dir===f.face?'walk':'back'):'idle')
 }
 
@@ -327,7 +329,7 @@ if(f.guard)setState(f,'guard');else if(f.ground)setState(f,dir?(dir===f.face?'wa
 // tactical states and action gating; profiles only change their preferred moves.
 const AI_PROFILES={
  wesley:{speed:1,range:145,aggression:.75,air:.009,dash:10,combo:0},
- chip:{speed:1,range:150,aggression:.9,air:.037,dash:12,combo:0},
+ chip:{speed:1,range:150,aggression:.9,air:.065,dash:12,combo:0},
  jefrey:{speed:1.21,range:140,aggression:1,air:.035,dash:13,combo:5},
  vertonal:{speed:.9,range:205,aggression:.77,air:.019,dash:11,combo:0},salvador:{speed:1,range:285,aggression:.78,air:.014,dash:12,combo:0}
 };
@@ -351,7 +353,7 @@ function aiPerception(f,e){
 }
 function aiDash(f,p,profile,level){
  if(!f.ground||p.forward<130||f.ai.dashCooldown>0)return false;
- f.dash=Math.round(profile.dash*1.1);f.dashDir=p.dir;f.vx=p.dir*11.22*profile.speed;
+ f.dash=Math.round(profile.dash*1.1);f.dashDir=p.dir;f.vx=p.dir*11.22*MOVE_SPEED*profile.speed;
  f.ai.dashCooldown=level==='hard'?36:55;
  if(f.kind==='jefrey')jefreySmoke(f);
  else burst(f.x,f.y-50,0x8feaff,16,'dash');
@@ -361,7 +363,7 @@ function aiDirectionalDash(f,dir,profile,level){
  if(!f.ground||f.ai.dashCooldown>0)return false;
  const room=dir>0?W-45-f.x:f.x-45;
  if(room<110)return false;
- f.dash=Math.round(profile.dash*1.1);f.dashDir=dir;f.vx=dir*11.22*profile.speed;
+ f.dash=Math.round(profile.dash*1.1);f.dashDir=dir;f.vx=dir*11.22*MOVE_SPEED*profile.speed;
  f.ai.dashCooldown=level==='hard'?28:40;
  if(f.kind==='jefrey')jefreySmoke(f);
  else burst(f.x,f.y-50,0x8feaff,10,'dash');
@@ -404,7 +406,7 @@ function salvadorTactic(f,e,p,speed,q,level){
 function ai(f,enemy){
  const q=f.ai,profile=AI_PROFILES[f.kind],p=aiPerception(f,enemy);
  const level=document.getElementById('difficulty').value;
- const speed=(level==='hard'?4.623:level==='easy'?3.036:3.933)*profile.speed*(f.kind==='chip'&&!f.ground?1.6:1);
+ const speed=(level==='hard'?4.623:level==='easy'?3.036:3.933)*MOVE_SPEED*profile.speed*(f.kind==='chip'&&!f.ground?1.6:1);
  const memory=aiMemoryBias(f,enemy,level);
  // Adaptation is a small bias on existing movement choices, not a new AI controller.
  const can=k=>!!M[k]&&f.stamina>=attackCost(f,k);
@@ -426,6 +428,20 @@ function ai(f,enemy){
  q.matchupCooldown=Math.max(0,(q.matchupCooldown||0)-1);q.airPlan=Math.max(0,(q.airPlan||0)-1);
  q.timer=Math.max(0,q.timer-1);q.moveCooldown=Math.max(0,(q.moveCooldown||0)-1);q.panicCooldown=Math.max(0,(q.panicCooldown||0)-1);q.spaceCooldown=Math.max(0,(q.spaceCooldown||0)-1);
  if(!canAct(f))return;
+ q.diveCooldown=Math.max(0,(q.diveCooldown||0)-1);
+ // Chip plans a diagonal dive using the actual dive speed, startup and target height.
+ if(f.kind==='chip'&&!f.dash&&!f.airDash&&!q.panicEscape&&!q.escapeFrames){
+  if(f.ground&&q.diveCooldown===0&&!p.enemyAir&&!p.threat&&f.stamina>=attackCost(f,'heavy')+10&&p.dist>105&&p.dist<340&&Math.random()<(level==='hard'?.15:level==='easy'?.045:.10)){
+   if(chipHop(f)){q.divePlan=1;q.diveCooldown=65;q.moveCommit=0;q.spaceTimer=0;f.vx=p.dir*speed;return}
+  }
+  if(!f.ground&&q.divePlan){
+   const height=enemy.y-f.y,reach=aiAttackRange(f,enemy,'heavy');
+   const lead=Math.max(8,Math.min(22,height/10));const predicted=Math.abs(enemy.x+enemy.vx*lead-f.x);
+   if(height>70&&height<230&&predicted>40&&predicted<reach+6.3*lead&&can('heavy')&&aiStrikeDive(f)){q.divePlan=0;q.cooldown=30;return}
+   if(height<45&&f.vy>0){q.divePlan=0}else{f.vx=p.dist>85?p.dir*speed:0;setState(f,'jump');return}
+  }
+  if(f.ground)q.divePlan=0;
+ }
  // Short special setup: only when safe and affordable; existing defense takes precedence.
  if(q.specialPlan>0&&q.cooldown===0&&can('fire')&&!p.threat&&f.stun<=0&&f.hp>0){
   const target=f.kind==='chip'?120:f.kind==='jefrey'?385:f.kind==='vertonal'?230:260;
@@ -443,7 +459,7 @@ function ai(f,enemy){
   q.panicPending=false;q.moveCommit=0;q.spaceTimer=0;
   if(!f.guardBroken&&f.stamina>=27){q.guardHold=55;q.panicEscape=false}
   else{q.panicEscape=true;q.escapeDir=f.x<W/2?1:-1;q.escapeFrames=35;
-   f.vy=-15.5;f.ground=false;f.airDashUsed=false;f.airDash=0;f.vx=q.escapeDir*speed;setState(f,'jump');return}
+   f.vy=-15.5*JUMP_SPEED;f.ground=false;f.airDashUsed=false;f.airDash=0;f.vx=q.escapeDir*speed;setState(f,'jump');return}
  }
  if(q.panicEscape&&!f.ground){q.escapeDir=f.x<W/2?1:-1;q.escapeFrames=Math.max(q.escapeFrames,20)}
  if(q.panicEscape&&f.ground)q.panicEscape=false;
@@ -451,7 +467,7 @@ function ai(f,enemy){
  const cornered=p.backward<175&&p.dist<260,losing=f.hp+15<enemy.hp;
  if(f.ground&&q.escapeCooldown===0&&f.stamina>20&&(cornered||p.dist<170&&losing)&&Math.random()<(aggressive?.0605:.198)+memory.retreat){
   q.escapeDir=f.x<W/2?1:-1;q.escapeFrames=26;q.escapeCooldown=170+Math.floor(Math.random()*100);
-  f.vy=-15.5;f.ground=false;f.airDashUsed=false;f.airDash=0;f.vx=q.escapeDir*speed;
+  f.vy=-15.5*JUMP_SPEED;f.ground=false;f.airDashUsed=false;f.airDash=0;f.vx=q.escapeDir*speed;
   setState(f,'jump');return;
  }
  if(f.ground&&!f.guardBroken&&f.stamina>15&&(p.threat||p.incoming&&Math.abs(p.incoming.x-f.x)<170)){
@@ -477,9 +493,9 @@ function ai(f,enemy){
  if(vsJefrey&&f.ground&&q.matchupCooldown===0&&f.stamina>29&&p.dist<325&&(p.dist<175||p.backward<140||enemy.boost>0)&&Math.random()<(f.kind==='chip'?.085:.045)){
   q.matchupCooldown=110+Math.floor(Math.random()*95);q.airPlan=65;
   if(f.kind==='chip'){if(chipHop(f))return}
-  else{f.vy=-15.5;f.ground=false;f.airDashUsed=false;f.airDash=0;setState(f,'jump');return}
+  else{f.vy=-15.5*JUMP_SPEED;f.ground=false;f.airDashUsed=false;f.airDash=0;setState(f,'jump');return}
  }
- if(f.kind==='salvador'&&p.backward<185&&f.ground&&f.stamina>18&&q.escapeCooldown===0&&Math.random()<.12){q.escapeDir=f.x<W/2?1:-1;q.escapeFrames=36;q.escapeCooldown=100;f.vy=-15.5;f.ground=false;f.airDashUsed=false;f.vx=q.escapeDir*speed;setState(f,'jump');return}
+ if(f.kind==='salvador'&&p.backward<185&&f.ground&&f.stamina>18&&q.escapeCooldown===0&&Math.random()<.12){q.escapeDir=f.x<W/2?1:-1;q.escapeFrames=36;q.escapeCooldown=100;f.vy=-15.5*JUMP_SPEED;f.ground=false;f.airDashUsed=false;f.vx=q.escapeDir*speed;setState(f,'jump');return}
  if(f.kind==='salvador'&&salvadorTactic(f,enemy,p,speed,q,level))return;
  // Wesley occasionally shifts to ranged zoning when outdistanced or badly losing the life trade.
  // Persistent short-term state prevents frame-by-frame indecision; cooldown prevents spam.
@@ -533,7 +549,7 @@ function ai(f,enemy){
    f.vx=p.dist>80?p.dir*speed*1.12:p.dir*speed*.75;setState(f,'jump');return;
   }
   if(f.kind==='chip'){
-   if(!p.low&&p.dist<245&&f.y<enemy.y-35&&can('heavy')&&Math.random()<.363+memory.dive&&aiStrikeDive(f)){q.cooldown=30;return}
+   if(!p.low&&p.dist<245&&f.y<enemy.y-70&&can('heavy')&&Math.random()<.48+memory.dive&&aiStrikeDive(f)){q.cooldown=30;return}
    if(!p.low&&f.vy>0&&f.y>235&&p.dist<390&&Math.random()<(level==='hard'?.143:.1045)+memory.air&&chipHop(f))return;
   }
   if(f.kind==='jefrey'&&p.dist<165&&can('kick')&&q.cooldown===0&&Math.random()<.13&&aiStrike(f,p,level))return;
@@ -571,7 +587,7 @@ function ai(f,enemy){
  }
  if(f.stamina>35&&p.dist>140&&p.dist<395&&q.cooldown===0&&Math.random()<Math.max(profile.air*(f.kind==='chip'?1.1:1),aggressive&&f.kind==='chip'?.077:.0253)+memory.air){
   if(f.kind==='chip'){if(chipHop(f)){q.cooldown=14;return}}
-  else{f.vy=-15.5;f.ground=false;f.airDashUsed=false;f.airDash=0;if(f.kind==='jefrey')jefreySmoke(f);setState(f,'jump');q.cooldown=12;return}
+  else{f.vy=-15.5*JUMP_SPEED;f.ground=false;f.airDashUsed=false;f.airDash=0;if(f.kind==='jefrey')jefreySmoke(f);setState(f,'jump');q.cooldown=12;return}
  }
  if(vsJefrey&&f.kind==='wesley'&&p.dist<215&&p.backward>110&&q.matchupCooldown===0){q.matchupCooldown=75;q.spaceDir=-p.dir;q.spaceTimer=32;f.vx=-p.dir*speed;setState(f,'back');return}
  if(p.dist>preferred+55){
@@ -647,7 +663,7 @@ function update(){tick++;if(cinemaFreeze>0){cinemaFreeze--;edge.clear();dashTap.
  }
  edge.clear();dashTap.clear();return}
  if(wait>0){wait--;if(wait===214)announce('ROUND '+round,55);if(wait===70)announce('FIGHT!',52);for(let f of fighters)f.t++;edge.clear();dashTap.clear();return}if((mode==='cpu'||mode==='cpu-cpu')&&tick%6===0){for(const f of fighters){const e=fighters[1-f.id];if(!e)continue;const obs=f.roundObserved||(f.roundObserved={frames:0,near:0,ground:0});obs.frames++;if(Math.abs(f.x-e.x)<195)obs.near++;if(f.ground)obs.ground++}}
- if(mode!=='training'&&tick%60===0&&gamePrefs.roundTime!==-1)time=Math.max(0,time-1);let [a,b]=fighters;if(mode==='cpu-cpu')ai(a,b);else input(a,controlsFor(0));if(mode==='cpu'||mode==='cpu-cpu')ai(b,a);else if(mode!=='training')input(b,controlsFor(1));for(let f of fighters){if(f.stop>0){f.stop--;continue}if(f.flash>0)f.flash--;if(f.comboTime>0)f.comboTime--;else f.combo=0;if(f.airDash>0&&!f.ground&&f.stun<=0&&!f.move){f.airDash--;f.vx=f.airDashDir*12.4*(f.kind==='chip'?1.6:f.kind==='jefrey'?1.21:1);if(f.kind!=='chip')f.vy*=.2;if(tick%2===0){burst(f.x-f.airDashDir*24,f.y-92,f.kind==='chip'?0xffe891:0x7bdcff,7,'dash');burst(f.x-f.airDashDir*16,f.y-110,0xffffff,3,'spark')}}if(f.dash>0){f.dash--;if(!f.move&&!f.guard&&f.stun<=0)f.vx=f.dashDir*10.2*(f.kind==='jefrey'?1.21:1);if(tick%2===0)burst(f.x-f.dashDir*22,f.y-36,0xffd17a,3,'dash')}if(f.boost>0)f.boost--;if(f.regenDelay>0)f.regenDelay--;else if(!f.move&&f.stamina<100){const pace=gamePrefs.staminaSpeed==='slow'?1:gamePrefs.staminaSpeed==='fast'?1.2:1.1;const guarding=f.guard&&f.ground&&!f.guardBroken;f.stamina=Math.min(100,f.stamina+.32*1.05*1.05*(f.kind==='jefrey'?1.1:1)*pace*(guarding?.4:Math.abs(f.vx)>.1?.5:1))}if(f.guardBroken&&f.stamina>=20)f.guardBroken=false;if(f.shock>0){f.shock--;f.stun=Math.max(f.stun,f.shock);f.vx=0;f.vy=0;f.move=null;f.guard=false;setState(f,'hurt');if(tick%2===0)salvadorSpark(f.x,f.y-103,8);if(f.shock===0){f.stun=0;setState(f,'idle')}continue}if(f.stun>0){f.stun--;if(f.stun===0)setState(f,'idle')}if(f.kind==='vertonal'&&f.move&&tick%4===0)vertonalMusic(f,3);if(f.kind==='salvador'&&tick%3===0&&f.hp>0)salvadorSpark(f.x,f.y-102,f.move?9:5);
+ if(mode!=='training'&&tick%60===0&&gamePrefs.roundTime!==-1)time=Math.max(0,time-1);let [a,b]=fighters;if(mode==='cpu-cpu')ai(a,b);else input(a,controlsFor(0));if(mode==='cpu'||mode==='cpu-cpu')ai(b,a);else if(mode!=='training')input(b,controlsFor(1));for(let f of fighters){if(f.stop>0){f.stop--;continue}if(f.flash>0)f.flash--;if(f.comboTime>0)f.comboTime--;else f.combo=0;if(f.airDash>0&&!f.ground&&f.stun<=0&&!f.move){f.airDash--;f.vx=f.airDashDir*12.4*MOVE_SPEED*(f.kind==='chip'?1.6:f.kind==='jefrey'?1.21:1);if(f.kind!=='chip')f.vy*=.2;if(tick%2===0){burst(f.x-f.airDashDir*24,f.y-92,f.kind==='chip'?0xffe891:0x7bdcff,7,'dash');burst(f.x-f.airDashDir*16,f.y-110,0xffffff,3,'spark')}}if(f.dash>0){f.dash--;if(!f.move&&!f.guard&&f.stun<=0)f.vx=f.dashDir*10.2*MOVE_SPEED*(f.kind==='jefrey'?1.21:1);if(tick%2===0)burst(f.x-f.dashDir*22,f.y-36,0xffd17a,3,'dash')}if(f.boost>0)f.boost--;if(f.regenDelay>0)f.regenDelay--;else if(!f.move&&f.stamina<100){const pace=gamePrefs.staminaSpeed==='slow'?1:gamePrefs.staminaSpeed==='fast'?1.2:1.1;const guarding=f.guard&&f.ground&&!f.guardBroken;f.stamina=Math.min(100,f.stamina+.32*1.05*1.05*(f.kind==='jefrey'?1.1:1)*pace*(guarding?.4:Math.abs(f.vx)>.1?.5:1))}if(f.guardBroken&&f.stamina>=20)f.guardBroken=false;if(f.shock>0){f.shock--;f.stun=Math.max(f.stun,f.shock);f.vx=0;f.vy=0;f.move=null;f.guard=false;setState(f,'hurt');if(tick%2===0)salvadorSpark(f.x,f.y-103,8);if(f.shock===0){f.stun=0;setState(f,'idle')}continue}if(f.stun>0){f.stun--;if(f.stun===0)setState(f,'idle')}if(f.kind==='vertonal'&&f.move&&tick%4===0)vertonalMusic(f,3);if(f.kind==='salvador'&&tick%3===0&&f.hp>0)salvadorSpark(f.x,f.y-102,f.move?9:5);
  if(f.kind==='jefrey'&&(f.boost>0||f.move?.name==='fire')&&tick%5===0)jefreyArc(f,f.move?.name==='fire');if(f.kind==='jefrey'){const moving=Math.abs(f.vx)>1&&!f.move&&f.ground;if(moving!==f.fxMoving)f.fxMoving=moving}if(f.move){if(f.kind==='chip'&&f.move.name==='fire'){f.vx=0;f.vy=0;f.dash=0;f.airDash=0}if(f.diving){f.vx=f.face*6.3;f.vy=Math.min(14,f.vy+GRAV);if(tick%3===0){burst(f.x-f.face*20,f.y-70,0xffe68a,5,'dash')}}f.t++;if(f.kind==='jefrey'&&f.move.name==='fire'&&f.t%18===0){jefreyLightning(f.x,f.y-100)}if(f.kind==='jefrey'&&f.move.name==='fire'&&f.t===144){f.boost=600;f.boostCast=0;notify(f.id,'SPEED +5% · 10s','gold');jefreyLightning(f.x,f.y-95)}if(f.move.name==='heavy'&&!f.diving){if(f.kind==='wesley'){if(f.t>=Math.ceil(f.move.start*.55)&&f.t<=f.move.start+f.move.active)f.x+=f.face*4.2}else if(f.t>=f.move.start-8&&f.t<=f.move.start+2)f.x+=f.face*4.2}if(f.move.name==='fire'&&f.t===f.move.start&&f.kind==='chip'){chipFields.push({owner:f.id,age:0,duration:67,hits:new Set(),radius:142});burst(f.x,f.y-95,0xfff2a2,65,'spark');particleEmitter(f.x,f.y-95,'chip',1100);notify(f.id,'RADIANT FIELD · 3 HITS','fire');cinemaHold=Math.max(cinemaHold,15)}
 if(f.move.name==='fire'&&f.t===f.move.start&&f.kind==='vertonal'){
  const volley={hit:false};const px=f.x,py=f.y-112;
@@ -1168,12 +1184,17 @@ async function loadIntroFrames(id){
  await Promise.all(Array.from({length:8},worker));
  return frames.every(Boolean)&&frames.filter(Boolean).length===INTRO_COUNT?frames:null;
 }
+let skipCurrentIntro=null;
 async function playCharacterIntro(canvas,frames){
  const ctx=canvas.getContext('2d',{alpha:false});
  const draw=i=>{const img=frames[i];ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height)};
  draw(0);canvas.style.opacity='1';
- await new Promise(resolve=>{let previous=null,elapsed=0,last=-1;function step(now){if(previous!==null)elapsed+=Math.min(100,now-previous);previous=now;const i=Math.min(INTRO_COUNT-1,Math.floor(elapsed*INTRO_FPS/1000));if(i!==last){draw(i);last=i}if(elapsed>=INTRO_COUNT*1000/INTRO_FPS){draw(INTRO_COUNT-1);resolve()}else requestAnimationFrame(step)}requestAnimationFrame(step)});
- await introDelay(INTRO_HOLD);canvas.style.opacity='0';await introDelay(INTRO_FADE+40);
+ let skipped=false,raf=0,holdTimer=0;
+ await new Promise(resolve=>{let previous=null,elapsed=0,last=-1;
+  skipCurrentIntro=()=>{skipped=true;cancelAnimationFrame(raf);clearTimeout(holdTimer);resolve()};
+  function step(now){if(skipped)return;if(previous!==null)elapsed+=Math.min(100,now-previous);previous=now;const i=Math.min(INTRO_COUNT-1,Math.floor(elapsed*INTRO_FPS/1000));if(i!==last){draw(i);last=i}if(elapsed>=INTRO_COUNT*1000/INTRO_FPS){draw(INTRO_COUNT-1);holdTimer=setTimeout(resolve,INTRO_HOLD)}else raf=requestAnimationFrame(step)}raf=requestAnimationFrame(step);
+ });
+ skipCurrentIntro=null;canvas.style.opacity='0';await introDelay(INTRO_FADE+40);
 }
 async function startBattleIntro(){
  if(menuBusy)return;menuBusy=true;
@@ -1214,6 +1235,7 @@ async function startBattleIntro(){
  }
 }
 window.addEventListener('keydown',e=>{
+ if(menuBusy&&e.code==='Enter'){e.preventDefault();if(!e.repeat&&skipCurrentIntro)skipCurrentIntro();return}
  if(remapTarget){e.preventDefault();e.stopImmediatePropagation();if(e.code!=='Escape'){control[remapTarget[0]][remapTarget[1]]=e.code;setMenuOption('quality',gamePrefs.quality)}remapTarget=null;renderMenu();return}
  if(e.code==='Enter'&&!menuVisible&&phase==='fight'){e.preventDefault();showGamePanel('pause');held.clear();return}
  if(!menuVisible)return;
